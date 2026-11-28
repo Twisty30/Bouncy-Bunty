@@ -195,7 +195,7 @@ func die(force: bool = false) -> void:
 	Game.sfx("death")
 	died.emit()
 	await get_tree().create_timer(0.8, false).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or level.doomed:   # harder difficulties: off to another level instead
 		return
 	position = spawn_point
 	velocity = Vector2.ZERO

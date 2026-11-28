@@ -3,6 +3,15 @@ extends Node
 ## pixelfx screen transition.
 
 enum Mode { TUTORIAL, TIME_TRIAL, STORY }
+## Story difficulty: what a death costs. Coins are never lost on any of them.
+enum Difficulty { EASY, MEDIUM, HARD, HARDCORE }
+const DIFFICULTY_NAMES := ["EASY", "MEDIUM", "HARD", "HARDCORE"]
+const DIFFICULTY_INFO := [
+	"DIE AS MUCH AS YOU LIKE: YOU RESTART THE LEVEL",
+	"A DEATH SENDS YOU 5 LEVELS BACK (NEVER PAST THE WORLD'S FIRST LEVEL)",
+	"A DEATH SENDS YOU BACK TO THE START OF THE WORLD",
+	"A DEATH SENDS YOU BACK TO 1-1. GOOD LUCK!",
+]
 
 const FONT := preload("res://fonts/mario/mario_world_pixel.ttf")
 const FxData := preload("res://fx_data.gd")
@@ -248,6 +257,50 @@ func unlocked() -> int:
 	return clampi(save.get_value("story", "unlocked", 0), 0, LEVEL_COUNT - 1)
 
 
+func difficulty() -> int:
+	return clampi(save.get_value("story", "difficulty", Difficulty.EASY), 0, Difficulty.HARDCORE)
+
+
+func difficulty_name() -> String:
+	return DIFFICULTY_NAMES[difficulty()]
+
+
+func set_difficulty(d: int) -> void:
+	save.set_value("story", "difficulty", clampi(d, 0, Difficulty.HARDCORE))
+	save.save(SAVE_PATH)
+
+
+## The furthest story level you may play right now. Easy: anything you have ever unlocked.
+## Medium / hard / hardcore each keep their own run, which deaths push back.
+func run_level() -> int:
+	if difficulty() == Difficulty.EASY:
+		return unlocked()
+	return clampi(save.get_value("run", "at%d" % difficulty(), 0), 0, LEVEL_COUNT - 1)
+
+
+## Where a death on story level lv sends you on the current difficulty.
+func death_target(lv: int) -> int:
+	var world_start := Levels.world_of(lv) * 10
+	match difficulty():
+		Difficulty.MEDIUM:
+			return maxi(lv - 5, world_start)   # 2-4 goes back to 2-1, never into world 1
+		Difficulty.HARD:
+			return world_start
+		Difficulty.HARDCORE:
+			return 0
+	return lv
+
+
+## A story death on a harder difficulty: the run falls back. Returns the level to play next.
+## Dying while replaying an older level sends you back from there but leaves the run alone.
+func story_death(lv: int) -> int:
+	var to := death_target(lv)
+	if difficulty() != Difficulty.EASY and lv >= run_level():
+		save.set_value("run", "at%d" % difficulty(), to)
+		save.save(SAVE_PATH)
+	return to
+
+
 func story_finished() -> bool:
 	return save.get_value("story", "finished", false)
 
@@ -286,6 +339,8 @@ func record_level(lv: int, time: float, gems: int, rank: String) -> Dictionary:
 		save.set_value("levels", "rank%d" % lv, rank)
 	if lv + 1 > unlocked():
 		save.set_value("story", "unlocked", mini(lv + 1, LEVEL_COUNT - 1))
+	if difficulty() != Difficulty.EASY and lv + 1 > run_level():
+		save.set_value("run", "at%d" % difficulty(), mini(lv + 1, LEVEL_COUNT - 1))
 	if lv >= LEVEL_COUNT - 1:
 		save.set_value("story", "finished", true)
 	save.save(SAVE_PATH)
@@ -537,6 +592,7 @@ var debug_at := 2.0
 var debug_bot := false
 var debug_col := 0
 var debug_kill := 0.0
+var debug_die := 0.0
 var debug_mode := "run"    # run | idle | wall
 var debug_dir := 1
 var debug_touch := false
@@ -555,6 +611,10 @@ func _debug_args() -> void:
 			debug_at = float(a.trim_prefix("--at="))
 		elif a.begins_with("--col="):
 			debug_col = int(a.trim_prefix("--col="))
+		elif a.begins_with("--difficulty="):   # 0 easy .. 3 hardcore
+			save.set_value("story", "difficulty", clampi(int(a.trim_prefix("--difficulty=")), 0, 3))
+		elif a.begins_with("--die="):          # the bear tumbles after this many seconds
+			debug_die = float(a.trim_prefix("--die="))
 		elif a.begins_with("--killboss="):
 			debug_kill = float(a.trim_prefix("--killboss="))
 		elif a == "--bot":
@@ -601,6 +661,8 @@ func _debug_args() -> void:
 			path = "res://cutscene.tscn"
 		"map", "options", "shop":
 			menu_page = parts[0]
+		"storypage":
+			menu_page = "story"
 	get_tree().change_scene_to_file.call_deferred(path)
 
 
@@ -650,6 +712,10 @@ func _debug_tick() -> void:
 		elif step % 5 == 1:
 			Input.action_release("p1_attack")
 	var scene := get_tree().current_scene
+	if debug_die > 0.0 and debug_t >= debug_die and scene != null and scene.get("players") != null and not scene.players.is_empty():
+		debug_die = 0.0
+		print("dying on ", Levels.label(level), " (", difficulty_name(), ")")
+		scene.players[0].die(true)
 	if debug_kill > 0.0 and debug_t >= debug_kill and scene != null and scene.get("boss") != null:
 		# wear the boss down, then walk into the shard, to test the whole fight
 		if not scene.boss.dead and scene.boss.active and int(debug_t * 10.0) % 4 == 0:

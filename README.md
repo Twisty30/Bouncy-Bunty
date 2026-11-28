@@ -6,6 +6,15 @@ King Bear is back. He has smashed the Rebound Crystal, the thing that keeps the 
 bouncy, and handed a shard to each of his four generals. Run, jump, dash, wall-kick and claw
 through 50 levels across five worlds, beat five bosses and put the crystal back together.
 
+**Highlights**
+
+- 50 hand-built levels in 5 themed worlds, each with its own song and a boss at the end
+- 4 story difficulties, from relaxed **Easy** to one-life-per-story **Hardcore**
+- Couch co-op for up to 3 bears (two on one keyboard, one on a controller)
+- Rush Mode (endless time trial) and Bootcamp (tutorial)
+- A Bear Shop full of fur colours and hats, topped by the **DOOMSDAY** skin
+- Plays on desktop, in the browser and on touch screens
+
 ## Game modes
 
 | Mode | What it is |
@@ -13,6 +22,26 @@ through 50 levels across five worlds, beat five bosses and put the crystal back 
 | **Story** | 50 levels in 5 worlds, each ending in a boss fight, with story scenes between worlds. Every level hides 3 gems and gives you a rank (S, A, B, C). Progress, best times, gems and ranks are saved. Play alone or in co-op with 2 or 3 players. |
 | **Rush Mode** | The time trial, renewed. An endless run that gets harder every 170 m as it moves through all five worlds. You start with 60 seconds; green orbs give +3, each new zone gives +12. Bronze at 150 m, silver at 350 m, gold at 600 m. |
 | **Bootcamp** | The tutorial, renewed. Miss Bear coaches you through every move, one short room at a time, and finishes with a practice fight. |
+
+## Difficulty
+
+Pick a difficulty on the **Story** screen (the **MODE** button). There are no checkpoints:
+what a death costs depends on the difficulty.
+
+| Difficulty | When you die |
+| --- | --- |
+| **Easy** | You come back at the start of the level you are on. Die as often as you like. |
+| **Medium** | You go back 5 levels, but never past the first level of the world you are in. Dying on 2-4 sends you to 2-1, not to world 1. Dying on 2-8 sends you to 2-3. |
+| **Hard** | You start the whole world again from its first level. |
+| **Hardcore** | You start the story again from 1-1. |
+
+- **Coins are never lost** on any difficulty. Whenever a level ends early (a death on Medium,
+  Hard or Hardcore, Restart, or Exit) the coins you picked up go straight into the bank, so
+  you can keep grinding for the Bear Shop.
+- Medium, Hard and Hardcore each keep their **own run**. **CONTINUE** and the world map only
+  go as far as that run has reached, so a death really does send you back. Easy can play
+  any level you have ever unlocked.
+- Gems, best times and ranks are shared by all difficulties.
 
 ## Controls
 
@@ -47,7 +76,7 @@ same toggle is in the pause menu.
 - **Wall kick:** jump at a wall, then press jump again to kick off it. Two walls close
   together can be climbed.
 - **Dash** works once in the air and hurts baddies you dash through.
-- **Hearts:** you have 3. Checkpoint flags refill them and are where you come back.
+- **Hearts:** you have 3. Lose them all and you die (see **Difficulty** for what happens next).
 - **Baddies:** bots and bats can be stomped. Drills have a spike on top, so claw or dash
   them. Ghosts only fear claws. Thwomps, saws, sparks, fire jets and electric arcs can't be
   hurt at all.
@@ -64,12 +93,16 @@ same toggle is in the pause menu.
 - **Platforms:** moving platforms ride side to side or up and down. Blue fading platforms
   blink before they vanish, and the next one along is always out of step. Orange falling
   platforms shake when you land on them, then drop away and come back later.
-- **Bear Shop:** coins you pick up go into the bank when a level ends (Rush Mode too).
-  Bootcamp only has coins until you finish it once, so it can't be farmed. Spend them in **Bear Shop** on the title screen on new fur colours and hats.
-  Point at anything to try it on.
+- **Bear Shop:** coins you pick up go into the bank when a level ends (Rush Mode too), and
+  also when you die, restart or exit, so they are never lost. Bootcamp only has coins until
+  you finish it once, so it can't be farmed. Spend them in **Bear Shop** on the title screen
+  on new fur colours and hats. Point at anything to try it on. The priciest item is the
+  **DOOMSDAY** fur (2000 coins): an iron mask under a green hood, a green tunic over iron
+  armour, glowing green eyes and a pulsing green aura.
 - **Bosses** telegraph every attack. Most can be made dizzy (Captain Clank by dodging his
   charge so he hits the wall); a dizzy boss takes extra damage.
-- **Co-op:** if one bear falls, the whole team goes back to the checkpoint.
+- **Co-op:** if one bear falls, the whole team falls with it, and the difficulty decides
+  where you all go.
 
 ## Running the game
 
@@ -86,16 +119,22 @@ The project has a ready-made **Web** export preset.
 3. A web export has to be served by a web server. Opening `index.html` by double-clicking it shows a black screen. To try it locally, use the **Remote Deploy → Run in Browser** button at the top right of the editor.
 4. To share it, zip the files in `build/web/` (with `index.html` at the top of the zip) and upload the zip to [itch.io](https://itch.io) as an HTML game.
 
+### itch.io settings
+
+- **Kind of project:** HTML. Upload the zip and tick **This file will be played in the browser**.
+- **Viewport:** 1152 x 648 (the game stretches to fill any size), and tick **Fullscreen button**.
+- **Mobile friendly:** on, landscape. Touch controls turn on by themselves.
+
 Thread support is turned off in the preset, so the game runs on itch.io and GitHub Pages without any special server settings.
 
 ## Project layout
 
 | File | What it does |
 | --- | --- |
-| `game.gd` | Autoload `Game`: controls, game modes, saving, sound, hit-stop, and scene changes with pixel transitions |
+| `game.gd` | Autoload `Game`: controls, game modes, difficulty and runs, saving, sound, hit-stop, and scene changes with pixel transitions |
 | `fx.gd`, `fx_sprite.gd`, `fx_data.gd`, `fx/` | Autoload `Fx`: plays the pixel art effects. `fx/` holds the sprite sheets, `fx_data.gd` their frame data |
 | `boot.gd` | Loading bar and the logo animation |
-| `menu.gd` | Title screen, story menu, world map, options, Bear Shop |
+| `menu.gd` | Title screen, story menu (difficulty and players), world map, options, Bear Shop |
 | `skins.gd`, `skin.gdshader` | Bear Shop goods: fur colours (a recolour shader) and hats |
 | `powers.gd` | The power-up bubbles: what each one is called, lasts and looks like |
 | `pixel_art.gd` | Tiny pixel art drawn from text (hats and power-up icons) |
@@ -127,7 +166,12 @@ godot --path . -- --scene=story:12      (level 13; also trial, tutorial, cutscen
 godot --path . -- --scene=story:9 --col=20   (start at tile column 20)
 godot --headless --path . -- --testall   (build all 50 levels, both modes and every scene)
 godot --path . -- --scene=shop --coins=500 --wear=golden,crown   (try the shop; saves nothing unless you buy)
+godot --path . -- --scene=story:13 --difficulty=1 --die=2   (die on 2-4 on Medium after 2 seconds)
+godot --path . -- --scene=storypage   (open the story menu)
 ```
+
+`--difficulty` is 0 Easy, 1 Medium, 2 Hard, 3 Hardcore. A death on a harder difficulty
+moves that difficulty's run in your real save, so back up `rebound.cfg` first if you care.
 
 ### Effects, sounds and music
 

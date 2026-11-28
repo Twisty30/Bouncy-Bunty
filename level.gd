@@ -43,7 +43,9 @@ var paused := false
 var time := 0.0
 var deaths := 0
 var kills := 0
-var checkpoint := Vector2.ZERO
+var respawn_point := Vector2.ZERO   # where bears come back after a tumble: the level start
+var doomed := false         # a death on medium / hard / hardcore is sending us to another level
+var coins_banked := false
 var goal_pos := Vector2(-99999, 0)
 var width := 0
 var spawn_cell := Vector2i(2, 11)
@@ -62,10 +64,8 @@ var crumbles := {}      # Vector2i -> body (meta "gone" while fallen)
 var levers := {}
 var doors := {}         # id -> Array of bodies
 var door_cells := {}    # Vector2i -> body
-var flags := {}         # Vector2i -> {"pos", "flag", "on"}
 var used := {}
 var chunk_theme := "grass"
-var last_cp := 0
 var gem_spots := 0      # 'g' characters seen so far
 var gem_keep: Array = []
 var gems_got := 0
@@ -78,8 +78,6 @@ var fallers: Array = []    # falling platforms {"body", "shape", "art", "origin"
 var shots: Array = []
 var zones: Array = []
 var floaters: Array = []   # [sprite, base_y] coins bobbing
-var flag_sprites: Array = []
-var flag_frames: Array = []
 var coin_chain := 0
 var coin_chain_t := 0.0
 var cull_t := 0.0
@@ -185,8 +183,8 @@ func _ready() -> void:
 
 	if Game.debug_col > 0:
 		spawn_cell = Vector2i(Game.debug_col, 4)
-	checkpoint = _feet(spawn_cell)
-	start_x = checkpoint.x
+	respawn_point = _feet(spawn_cell)
+	start_x = respawn_point.x
 	for i in Game.player_schemes.size():
 		var p: CharacterBody2D = PlayerScript.new()
 		p.schemes = Game.player_schemes[i]
@@ -205,7 +203,7 @@ func _ready() -> void:
 	if Game.mode != Game.Mode.TIME_TRIAL:
 		cam.limit_right = maxi(width * T, 1152)
 	add_child(cam)
-	cam.position = checkpoint + Vector2(0, -80)
+	cam.position = respawn_point + Vector2(0, -80)
 	cam.make_current()
 
 	hud = HudScript.new()
@@ -311,12 +309,6 @@ func place_chunk(chunk: String, x0: int, id: int) -> int:
 	var rows: Array = Levels.CHUNKS[chunk]
 	var n := rows.size()
 	var w := Levels.chunk_width(chunk)
-	var last: String = rows[n - 1]
-	# a checkpoint every so often, where a chunk starts on open ground
-	if not chunk.begins_with("arena") and chunk not in ["start", "goal"] and x0 - last_cp >= 40 \
-			and last.begins_with("##") and (n < 2 or rows[n - 2].substr(0, 3).strip_edges() == ""):
-		_add_flag(Vector2i(x0 + 1, GROUND - 1))
-		last_cp = x0
 	for r in n:
 		var y := GROUND - (n - 1) + r
 		var row: String = rows[r]
@@ -841,24 +833,6 @@ func _add_door(cell: Vector2i, k: int, id: int) -> void:
 	doors.get_or_add(id, []).append(body)
 
 
-func _add_flag(cell: Vector2i) -> void:
-	var holder := Node2D.new()
-	holder.position = _mid(cell)
-	holder.z_index = -1
-	add_child(holder)
-	holder.add_child(_sprite(131))
-	var flag := _sprite(111)
-	flag.position.y = -T
-	flag.modulate = Color(0.5, 0.5, 0.5)
-	holder.add_child(flag)
-	flag_sprites.append(flag)
-	var data := {"pos": _feet(cell), "flag": flag, "on": false}
-	flags[cell] = data
-	flags[cell + Vector2i.UP] = data
-	used[cell] = true
-	used[cell + Vector2i.UP] = true
-
-
 func _add_enemy(kind: String, cell: Vector2i) -> Node2D:
 	var e: Node2D = EnemyScript.new()
 	e.kind = kind
@@ -956,7 +930,7 @@ func _physics_process(delta: float) -> void:
 		enemies = keep
 
 
-## Everything a bear can touch by standing in a tile: coins, spikes, springs, flags.
+## Everything a bear can touch by standing in a tile: coins, spikes, springs.
 func _check_cells(p: CharacterBody2D) -> void:
 	var r: Rect2 = p.rect()
 	for cx in range(floori(r.position.x / T), floori((r.end.x - 0.01) / T) + 1):
@@ -978,8 +952,6 @@ func _check_cells(p: CharacterBody2D) -> void:
 				var tw := spr.create_tween()
 				tw.tween_interval(0.25)
 				tw.tween_callback(func() -> void: spr.texture = tile(107))
-			if flags.has(cell) and not flags[cell]["on"]:
-				_checkpoint(flags[cell])
 
 
 func _collect(p: CharacterBody2D, cell: Vector2i) -> void:
@@ -1061,25 +1033,6 @@ func _float_text(at: Vector2, text: String, color: Color) -> void:
 	tw.tween_property(l, "position:y", l.position.y - 46.0, 0.8).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.5)
 	tw.chain().tween_callback(l.queue_free)
-
-
-func _checkpoint(data: Dictionary) -> void:
-	for cell in flags:
-		flags[cell]["on"] = false
-		flags[cell]["flag"].modulate = Color(0.5, 0.5, 0.5)
-	data["on"] = true
-	checkpoint = data["pos"]
-	var flag: Sprite2D = data["flag"]
-	flag.modulate = Color.WHITE
-	_pop(flag)
-	Fx.play(self, "respawn", checkpoint, {"z": 1, "speed": 1.6, "alpha": 0.8})
-	Fx.burst(self, flag.global_position, 14, Color(1.0, 0.95, 0.5), 140.0, Vector2.UP, 120.0, 250.0, 4.0, 0.5)
-	for p in players:
-		p.heal()
-	hud.update_hearts()
-	_set_spawns()
-	Game.sfx("checkpoint")
-	_float_text(checkpoint + Vector2(0, -70), "CHECKPOINT", Color(1.0, 0.95, 0.5))
 
 
 ## Levers next to the bear get pulled.
@@ -1252,9 +1205,10 @@ func player_respawned(_p: CharacterBody2D) -> void:
 	hud.update_hearts()
 
 
-## In co-op, one bear dying takes the whole team back to the checkpoint.
+## In co-op, one bear dying takes the whole team down. On Easy the team pops back in at the
+## start of the level; on the harder story difficulties the death sends you back levels.
 func _on_died(who: Node) -> void:
-	if who.has_meta("wiping"):
+	if who.has_meta("wiping") or doomed:
 		return
 	deaths += 1
 	hud.update_hearts()
@@ -1263,11 +1217,43 @@ func _on_died(who: Node) -> void:
 			p.set_meta("wiping", true)
 			p.die(true)
 			p.remove_meta("wiping")
+	if Game.mode == Game.Mode.STORY and Game.difficulty() != Game.Difficulty.EASY and not done:
+		_sent_back()
+
+
+## Medium / hard / hardcore: bank the coins (they are never lost), then go back to where the
+## difficulty says.
+func _sent_back() -> void:
+	doomed = true
+	bank_coins_now()
+	Game.touch.set_active(false)
+	var to := Game.story_death(Game.level)
+	show_message("%s MODE\nBACK TO %s" % [Game.difficulty_name(), Levels.label(to)], 2.2)
+	await _wait(1.8)
+	if is_inside_tree():
+		Game.start_story(to)
+
+
+## Puts the coins picked up so far in the bank, once. Used whenever a level is left early, so
+## coins are never lost on any difficulty.
+func bank_coins_now() -> void:
+	if done or coins_banked:
+		return
+	coins_banked = true
+	var n := 0
+	for p in players:
+		n += p.coins
+	Game.bank_coins(n)
+
+
+func restart() -> void:
+	bank_coins_now()
+	Game.restart_level()
 
 
 func _set_spawns() -> void:
 	for i in players.size():
-		players[i].spawn_point = checkpoint + Vector2(i * 28, 0)
+		players[i].spawn_point = respawn_point + Vector2(i * 28, 0)
 
 
 func show_message(text: String, seconds: float) -> void:
@@ -1307,10 +1293,6 @@ func _process(delta: float) -> void:
 		s.position.y = f[1] + sin(phase) * 3.0
 		s.scale.x = 2.0 * maxf(absf(cos(phase * 0.8)), 0.15)
 	liquid_layer.position.y = sin(now * 2.0) * 2.0
-	if flag_frames.is_empty():
-		flag_frames = [tile(111), tile(112)]
-	for f in flag_sprites:   # flags flutter
-		f.texture = flag_frames[int(now * 6.0) % 2]
 
 	if look_theme == "storm" and not done:
 		storm_t -= delta
@@ -1326,7 +1308,7 @@ func shake(amount: float) -> void:
 		shake_amt = maxf(shake_amt, amount)
 
 
-## Quick bounce-scale on a sprite (flags, levers).
+## Quick bounce-scale on a sprite (levers).
 func _pop(s: Node2D) -> void:
 	var base := s.scale
 	s.scale = base * Vector2(1.4, 0.6)
@@ -1352,7 +1334,7 @@ func _talk(lines: Array) -> void:
 # ---------------------------------------------------------------- pausing and leaving
 
 func toggle_pause() -> void:
-	if done or cinematic or Game.busy() or dialog.open:
+	if done or doomed or cinematic or Game.busy() or dialog.open:
 		return
 	paused = not paused
 	get_tree().paused = paused
@@ -1362,6 +1344,7 @@ func toggle_pause() -> void:
 
 
 func exit_level() -> void:
+	bank_coins_now()
 	Game.goto_menu("map" if Game.mode == Game.Mode.STORY else "")
 
 
@@ -1633,10 +1616,10 @@ func _trial(delta: float) -> void:
 	trial_left -= delta
 	distance = maxf(distance, (lead.position.x - start_x) / T)
 	# respawn point follows you: the last place you stood on solid ground
-	if lead.is_on_floor() and not lead.dead and lead.position.x > checkpoint.x + 300.0:
+	if lead.is_on_floor() and not lead.dead and lead.position.x > respawn_point.x + 300.0:
 		var c := cell_of(lead.position + Vector2(0, 8))
 		if solid.has(c) and solid.has(c + Vector2i.LEFT) and solid.has(c + Vector2i.RIGHT) and not spikes.has(c + Vector2i.UP):
-			checkpoint = Vector2(lead.position.x, c.y * T)
+			respawn_point = Vector2(lead.position.x, c.y * T)
 			_set_spawns()
 	if not zone_marks.is_empty() and lead.position.x > zone_marks[0][0]:
 		var z: int = zone_marks.pop_front()[1]
@@ -1675,7 +1658,6 @@ func _trial_extend() -> void:
 		chunk = pool.pick_random()
 	last_chunk = chunk
 	chunk_theme = Levels.TRIAL_THEMES[tier]
-	last_cp = next_x + 9999   # no flags in rush mode
 	next_x += place_chunk(chunk, next_x, next_x)
 	_commit_solids()
 

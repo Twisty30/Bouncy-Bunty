@@ -284,28 +284,43 @@ func _main_btn(text: String, action: Callable) -> Button:
 	return Ui.button(text, action, 22, Vector2(300, 0), 8)
 
 
-func show_story() -> void:
+func show_story(focus_difficulty: bool = false) -> void:
 	var box := _begin("story", show_main)
-	var next := Game.unlocked()
+	box.add_theme_constant_override("separation", 8)
+	var next := Game.run_level()
 	var started: bool = Game.level_stat(0)["done"] or Game.seen("intro")
 	if started:
-		box.add_child(Ui.button("CONTINUE  %s" % Levels.label(next), _play.bind(next)))
-		box.add_child(Ui.button("WORLD MAP", func() -> void:
+		box.add_child(_main_btn("CONTINUE  %s" % Levels.label(next), _play.bind(next)))
+		box.add_child(_main_btn("WORLD MAP", func() -> void:
 			map_world = Levels.world_of(next)
 			show_map()))
 	else:
-		box.add_child(Ui.button("NEW GAME", _play.bind(0)))
+		box.add_child(_main_btn("NEW GAME", _play.bind(0)))
+	# difficulty and players side by side. Each harder difficulty keeps its own run, so
+	# switching redraws the page (CONTINUE changes with it).
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var diff_btn := _main_btn("MODE: %s" % Game.difficulty_name(), func() -> void:
+		Game.set_difficulty((Game.difficulty() + 1) % Game.DIFFICULTY_NAMES.size())
+		show_story(true))
+	diff_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(diff_btn)
 	var holder := []
-	var pb := Ui.button("PLAYERS: %d" % players, func() -> void:
+	var pb := _main_btn("PLAYERS: %d" % players, func() -> void:
 		players = players % 3 + 1
 		holder[0].text = "PLAYERS: %d" % players)
+	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	holder.append(pb)
-	box.add_child(pb)
+	row.add_child(pb)
+	var diff_info := Ui.label(Game.DIFFICULTY_INFO[Game.difficulty()], 12, Ui.GOLD, 5)
+	diff_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(diff_info)
 	if started:
-		box.add_child(Ui.button("WATCH THE INTRO", func() -> void:
+		box.add_child(_main_btn("WATCH THE INTRO", func() -> void:
 			Game.play_cutscene("intro", func() -> void: Game.goto_menu("story"))))
-	box.add_child(Ui.button("BACK", show_main))
-	_finish(box)
+	box.add_child(_main_btn("BACK", show_main))
+	_finish(box, diff_btn if focus_difficulty else null)
 
 
 func _play(lv: int) -> void:
@@ -318,7 +333,7 @@ func show_map() -> void:
 	box.add_theme_constant_override("separation", 14)
 	var w: Dictionary = Levels.WORLDS[map_world]
 	backdrop.set_theme(w["theme"])
-	var unlocked := Game.unlocked()
+	var unlocked := Game.run_level()
 
 	var head := HBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -16,6 +16,8 @@ const SKINS := [
 	{"id": "shadow", "name": "SHADOW", "price": 320, "hue": 0.7, "sat": 0.35, "val": 0.55},
 	{"id": "rainbow", "name": "RAINBOW", "price": 600, "hue": 0.0, "sat": 1.5, "val": 1.3, "rainbow": 1.0},
 	{"id": "golden", "name": "GOLDEN", "price": 900, "hue": 0.04, "sat": 1.2, "val": 1.55, "shine": 0.45},
+	# iron mask, green hood and tunic, and an eerie green glow (doom: see skin.gdshader)
+	{"id": "doomsday", "name": "DOOMSDAY", "price": 2000, "hue": 0.0, "sat": 1.0, "val": 1.0, "doom": 1.0, "shine": 0.2},
 ]
 
 ## Art is drawn in the bear sprite's own pixels (32 x 32, head top between the ears at 16, 15).
@@ -121,6 +123,7 @@ static func dress(spr: CanvasItem, skin_id: String = "", hat_id: String = "") ->
 		m.set_shader_parameter("val", s["val"])
 		m.set_shader_parameter("rainbow", s.get("rainbow", 0.0))
 		m.set_shader_parameter("shine", s.get("shine", 0.0))
+		m.set_shader_parameter("doom", s.get("doom", 0.0))
 		spr.material = m
 	var old := spr.get_node_or_null("hat")
 	if old != null:

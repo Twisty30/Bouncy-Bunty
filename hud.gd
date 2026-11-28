@@ -608,7 +608,11 @@ func pause(on: bool, exit_label: String) -> void:
 	col.add_child(title)
 	var resume := Ui.button("RESUME", level.toggle_pause)
 	col.add_child(resume)
-	col.add_child(Ui.button("RESTART", func() -> void: Game.restart_level()))
+	if Game.mode == Game.Mode.STORY:
+		var diff := Ui.label("%s MODE" % Game.difficulty_name(), 14, Ui.CREAM, 5)
+		diff.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(diff)
+	col.add_child(Ui.button("RESTART", level.restart))
 	var touch_names := ["AUTO", "ON", "OFF"]
 	var holder := []   # lambdas copy locals, so the button reaches itself through this
 	var touch_btn := Ui.button("TOUCH: %s" % touch_names[Game.setting("touch")], func() -> void:
