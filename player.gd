@@ -641,6 +641,7 @@ func _afterimage(tint: Color) -> void:
 	ghost.flip_h = sprite.flip_h
 	ghost.scale = sprite.scale
 	ghost.rotation = sprite.rotation
+	ghost.material = sprite.material   # costumes draw their own art
 	ghost.position = position
 	ghost.modulate = Color(sprite.modulate * tint, 0.55)
 	ghost.z_index = 2

@@ -1,18 +1,19 @@
 extends RefCounted
-## Bear Shop goods: fur colours (a recolour shader on the bear sprite), costumes (whole new
-## bear sprite sheets) and hats (pixel art that sits on the bear's head). Bought with the
-## coins banked at the end of each level.
+## Bear Shop goods: fur colours (a recolour shader on the bear sprite), costumes (new art
+## drawn at twice the detail, see costume.gdshader) and hats (pixel art that sits on the
+## bear's head). Bought with the coins banked at the end of each level.
 
 const PixelArt := preload("res://pixel_art.gd")
-const WALK := preload("res://little-bear-walk.png")
-const IDLE := preload("res://little-bear-idle.png")
-## Costume sprite sheets, laid out exactly like the bear's (see tools/make_doomsday.py).
-const SHEETS := {
-	"doomsday": [preload("res://doomsday-walk.png"), preload("res://doomsday-idle.png")],
+## Costumes: walk and idle sheets laid out like the bear's at 2x (see tools/make_doomsday.py),
+## how much green glow, and how far up hats sit (the costume's head is taller than the bear's).
+const COSTUMES := {
+	"doomsday": {"walk": preload("res://doomsday-walk.png"), "idle": preload("res://doomsday-idle.png"),
+		"glow": 1.0, "hat_y": -3.0},
 }
+const COSTUME_SHADER := preload("res://costume.gdshader")
 
 ## hue: shift round the colour wheel, sat / val: multipliers, rainbow: cycles the hue,
-## shine: a glint that sweeps across. Skins listed in SHEETS swap the whole sprite instead.
+## shine: a glint that sweeps across. Skins listed in COSTUMES are drawn from their own art.
 const SKINS := [
 	{"id": "classic", "name": "CLASSIC", "price": 0, "hue": 0.0, "sat": 1.0, "val": 1.0},
 	{"id": "honey", "name": "HONEY", "price": 120, "hue": 0.05, "sat": 1.15, "val": 1.3},
@@ -23,7 +24,7 @@ const SKINS := [
 	{"id": "shadow", "name": "SHADOW", "price": 320, "hue": 0.7, "sat": 0.35, "val": 0.55},
 	{"id": "rainbow", "name": "RAINBOW", "price": 600, "hue": 0.0, "sat": 1.5, "val": 1.3, "rainbow": 1.0},
 	{"id": "golden", "name": "GOLDEN", "price": 900, "hue": 0.04, "sat": 1.2, "val": 1.55, "shine": 0.45},
-	# a costume: hooded green cloak, iron mask, gold clasps (sprites in SHEETS)
+	# a costume: hooded green cloak, iron mask, gold clasps and a green glow (see COSTUMES)
 	{"id": "doomsday", "name": "DOOMSDAY", "price": 2000, "hue": 0.0, "sat": 1.0, "val": 1.0},
 ]
 
@@ -120,8 +121,15 @@ static func dress(spr: CanvasItem, skin_id: String = "", hat_id: String = "") ->
 	if hat_id == "":
 		hat_id = Game.equipped("hat")
 	var s := skin(skin_id)
-	_sheets(spr, s["id"])
-	if s["id"] == "classic" or SHEETS.has(s["id"]):
+	var costume: Dictionary = COSTUMES.get(s["id"], {})
+	if not costume.is_empty():
+		var c := ShaderMaterial.new()
+		c.shader = COSTUME_SHADER
+		c.set_shader_parameter("walk_hd", costume["walk"])
+		c.set_shader_parameter("idle_hd", costume["idle"])
+		c.set_shader_parameter("glow", costume.get("glow", 0.0))
+		spr.material = c
+	elif s["id"] == "classic":
 		spr.material = null
 	else:
 		var m := ShaderMaterial.new()
@@ -138,41 +146,9 @@ static func dress(spr: CanvasItem, skin_id: String = "", hat_id: String = "") ->
 		old.queue_free()
 	var h := hat(hat_id)
 	if not h["art"].is_empty():
-		var art: Node2D = PixelArt.make(h["art"], h["at"])
+		var art: Node2D = PixelArt.make(h["art"], h["at"] + Vector2(0, costume.get("hat_y", 0.0)))
 		art.name = "hat"
 		art.hat = true
 		art.bob = h.get("bob", 0.0)
 		spr.add_child(art)
 
-
-## Point a bear sprite at the right sprite sheets: a costume's own, or the plain bear's.
-## Works on a Sprite2D showing the walk or idle sheet, and on the player's AnimatedSprite2D.
-static func _sheets(spr: CanvasItem, id: String) -> void:
-	var walk: Texture2D = SHEETS[id][0] if SHEETS.has(id) else WALK
-	var idle: Texture2D = SHEETS[id][1] if SHEETS.has(id) else IDLE
-	if spr is Sprite2D:
-		if _is_sheet(spr.texture, 0):
-			spr.texture = walk
-		elif _is_sheet(spr.texture, 1):
-			spr.texture = idle
-	elif spr is AnimatedSprite2D and spr.sprite_frames != null:
-		var frames: SpriteFrames = spr.sprite_frames
-		for anim in frames.get_animation_names():
-			for i in frames.get_frame_count(anim):
-				var t := frames.get_frame_texture(anim, i)
-				if t is AtlasTexture and _is_sheet(t.atlas, 0):
-					t.atlas = walk
-				elif _is_sheet(t, 1):
-					frames.set_frame(anim, i, idle, frames.get_frame_duration(anim, i))
-
-
-## Is this one of the walk sheets (which = 0) or idle sheets (which = 1)?
-static func _is_sheet(t: Texture2D, which: int) -> bool:
-	if t == null:
-		return false
-	if t == (WALK if which == 0 else IDLE):
-		return true
-	for id in SHEETS:
-		if t == SHEETS[id][which]:
-			return true
-	return false
