@@ -122,7 +122,7 @@ The project has a ready-made **Web** export preset.
 4. To share it, zip the files in `build/web/` (with `index.html` at the top of the zip) and upload the zip to [itch.io](https://itch.io) as an HTML game.
 
 ### itch.io settings
-
+- **Official itch.io link** The game already has its official upload on itch io by the developers: https://twisty30.itch.io/bouncybunty
 - **Kind of project:** HTML. Upload the zip and tick **This file will be played in the browser**.
 - **Viewport:** 1152 x 648 (the game stretches to fill any size), and tick **Fullscreen button**.
 - **Mobile friendly:** on, landscape. Touch controls turn on by themselves.
