@@ -97,8 +97,9 @@ same toggle is in the pause menu.
   also when you die, restart or exit, so they are never lost. Bootcamp only has coins until
   you finish it once, so it can't be farmed. Spend them in **Bear Shop** on the title screen
   on new fur colours and hats. Point at anything to try it on. The priciest item is the
-  **DOOMSDAY** fur (2000 coins): an iron mask under a green hood, a green tunic over iron
-  armour, glowing green eyes and a pulsing green aura.
+  **DOOMSDAY** costume (2000 coins): a whole new hand-drawn bear in a hooded green cloak,
+  iron mask and armour, gold clasps and a belt. Its sprites come from
+  `tools/make_doomsday.py`, which also writes a preview, `art/doomsday.svg`.
 - **Bosses** telegraph every attack. Most can be made dizzy (Captain Clank by dodging his
   charge so he hits the wall); a dizzy boss takes extra damage.
 - **Co-op:** if one bear falls, the whole team falls with it, and the difficulty decides
@@ -135,7 +136,7 @@ Thread support is turned off in the preset, so the game runs on itch.io and GitH
 | `fx.gd`, `fx_sprite.gd`, `fx_data.gd`, `fx/` | Autoload `Fx`: plays the pixel art effects. `fx/` holds the sprite sheets, `fx_data.gd` their frame data |
 | `boot.gd` | Loading bar and the logo animation |
 | `menu.gd` | Title screen, story menu (difficulty and players), world map, options, Bear Shop |
-| `skins.gd`, `skin.gdshader` | Bear Shop goods: fur colours (a recolour shader) and hats |
+| `skins.gd`, `skin.gdshader` | Bear Shop goods: fur colours (a recolour shader), costumes (their own sprite sheets, like `doomsday-walk.png`) and hats |
 | `powers.gd` | The power-up bubbles: what each one is called, lasts and looks like |
 | `pixel_art.gd` | Tiny pixel art drawn from text (hats and power-up icons) |
 | `cutscene.gd` | Story scenes, written as lists of steps (see the top of the file) |
