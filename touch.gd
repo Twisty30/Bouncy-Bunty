@@ -86,21 +86,41 @@ func _input(event: InputEvent) -> void:
 func _press(b: String) -> void:
 	held[b] = held.get(b, 0) + 1
 	if held[b] == 1:
-		Input.action_press(ACTIONS[b])
+		if b == "pause":
+			# Pause is opened by _input handlers (Game, cutscenes, dialogs) that look for a
+			# pressed event. Input.action_press only sets held state and sends no event,
+			# so send a real one through the input pipeline instead.
+			_send_action(ACTIONS[b], true)
+		else:
+			Input.action_press(ACTIONS[b])
 	pad.queue_redraw()
+
+
+func _send_action(action: String, pressed: bool) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = pressed
+	ev.strength = 1.0 if pressed else 0.0
+	Input.parse_input_event(ev)
 
 
 func _release(b: String) -> void:
 	held[b] = maxi(held.get(b, 0) - 1, 0)
 	if held[b] == 0:
-		Input.action_release(ACTIONS[b])
+		if b == "pause":
+			_send_action(ACTIONS[b], false)
+		else:
+			Input.action_release(ACTIONS[b])
 	pad.queue_redraw()
 
 
 func _release_all() -> void:
 	for b in held:
 		if held[b] > 0:
-			Input.action_release(ACTIONS[b])
+			if b == "pause":
+				_send_action(ACTIONS[b], false)
+			else:
+				Input.action_release(ACTIONS[b])
 	held.clear()
 	fingers.clear()
 
